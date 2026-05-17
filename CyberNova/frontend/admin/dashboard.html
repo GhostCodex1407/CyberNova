@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | CyberNova</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<aside class="admin-sidebar">
+  <div class="admin-logo">Cyber<span>Nova</span></div>
+  <nav class="admin-nav mt-4">
+    <a href="dashboard.html" class="active"><i class="bi bi-speedometer2"></i> Dashboard</a>
+    <a href="requests.html"><i class="bi bi-shield-exclamation"></i> Service Requests</a>
+    <a href="content.html"><i class="bi bi-file-earmark-richtext"></i> Content Manager</a>
+    <a href="../index.html" target="_blank"><i class="bi bi-globe"></i> View Website</a>
+    <div class="mt-auto">
+      <a href="#" class="admin-logout text-primary"><i class="bi bi-box-arrow-left"></i> Logout</a>
+    </div>
+  </nav>
+</aside>
+
+<main class="admin-main">
+  <header class="admin-header">
+    <h5 class="mb-0">Executive Dashboard</h5>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-muted-custom small" id="admin-user-display">Welcome, Administrator</span>
+      <div class="testi-avatar" id="admin-avatar">A</div>
+    </div>
+  </header>
+
+  <div class="admin-content">
+    <div class="row g-4 mb-5">
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon primary"><i class="bi bi-envelope-exclamation"></i></div>
+          <div>
+            <div class="stat-num" id="stat-total">0</div>
+            <div class="stat-label">Total Requests</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon gold"><i class="bi bi-clock-history"></i></div>
+          <div>
+            <div class="stat-num" id="stat-pending">0</div>
+            <div class="stat-label">Pending Action</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon green"><i class="bi bi-graph-up-arrow"></i></div>
+          <div>
+            <div class="stat-num" id="stat-this-week">0</div>
+            <div class="stat-label">Requests (7d)</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-icon blue"><i class="bi bi-star"></i></div>
+          <div>
+            <div class="stat-num" id="stat-testimonials">0</div>
+            <div class="stat-label">Pending Reviews</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="cyber-card">
+          <h6 class="mb-4">Service Demand by Type</h6>
+          <div style="height:300px;">
+            <canvas id="typeChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="cyber-card">
+          <h6 class="mb-4">Regional Breakdown</h6>
+          <div style="height:300px;">
+            <canvas id="regionChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="../js/main.js"></script>
+<script src="../js/admin.js"></script>
+<script>
+(async function() {
+  const user = localStorage.getItem('cn_user') || 'Admin';
+  document.getElementById('admin-user-display').textContent = `Welcome, ${user}`;
+  document.getElementById('admin-avatar').textContent = user.charAt(0).toUpperCase();
+
+  try {
+    const [summary, topTypes, byRegion] = await Promise.all([
+      window.apiFetch('/api/analytics/summary'),
+      window.apiFetch('/api/analytics/top-types'),
+      window.apiFetch('/api/analytics/by-region')
+    ]);
+
+    if (summary.success) {
+      const d = summary.data;
+      document.getElementById('stat-total').textContent = d.total;
+      document.getElementById('stat-pending').textContent = d.pending;
+      document.getElementById('stat-this-week').textContent = d.this_week;
+      document.getElementById('stat-testimonials').textContent = d.pending_testimonials;
+    }
+
+    if (topTypes.success) {
+      const ctx = document.getElementById('typeChart').getContext('2d');
+      const bgColors = topTypes.data.map(i => {
+        switch(i.issue_type) {
+          case 'Threat Assessment': return 'rgba(255, 87, 34, 0.6)';
+          case 'Penetration Testing': return 'rgba(156, 39, 176, 0.6)';
+          case 'Incident Response': return 'rgba(244, 67, 54, 0.6)';
+          case 'SOC Monitoring': return 'rgba(33, 150, 243, 0.6)';
+          case 'Compliance Audit': return 'rgba(255, 193, 7, 0.6)';
+          case 'Security Training': return 'rgba(76, 175, 80, 0.6)';
+          default: return 'rgba(0, 210, 255, 0.6)';
+        }
+      });
+      const borderColors = topTypes.data.map(i => {
+        switch(i.issue_type) {
+          case 'Threat Assessment': return '#ff5722';
+          case 'Penetration Testing': return '#9c27b0';
+          case 'Incident Response': return '#f44336';
+          case 'SOC Monitoring': return '#2196f3';
+          case 'Compliance Audit': return '#ffc107';
+          case 'Security Training': return '#4caf50';
+          default: return '#00d2ff';
+        }
+      });
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: topTypes.data.map(i => i.issue_type),
+          datasets: [{
+            label: 'Request Volume',
+            data: topTypes.data.map(i => i.count),
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: 1
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { color: '#2a2a2a' }, ticks: { color: '#888' } },
+            y: { grid: { color: '#2a2a2a' }, ticks: { color: '#888' } }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
+    if (byRegion.success) {
+      const ctx = document.getElementById('regionChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: byRegion.data.map(i => i.country),
+          datasets: [{
+            data: byRegion.data.map(i => i.count),
+            backgroundColor: [
+              '#00d2ff', '#0077b6', '#48cae4', '#00b4d8', '#1b263b'
+            ],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#888', font: { size: 10 } } }
+          },
+          cutout: '70%'
+        }
+      });
+    }
+  } catch (err) {
+    console.error('Failed to load dashboard data:', err);
+  }
+})();
+</script>
+</body>
+</html>

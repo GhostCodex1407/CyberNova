@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login | CyberNova</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="login-wrap">
+
+<div class="login-card fade-up">
+  <div class="text-center mb-4">
+    <div class="navbar-brand mb-2" style="font-size:2rem;">Cyber<span>Nova</span></div>
+    <div class="section-label">Administrator Panel</div>
+  </div>
+  
+  <div id="login-alert"></div>
+  
+  <form id="login-form">
+    <div class="mb-3">
+      <label class="form-label" for="username">Username</label>
+      <div class="input-group">
+        <span class="input-group-text bg-dark-4 border-end-0" style="border-color:var(--border);"><i class="bi bi-person text-primary"></i></span>
+        <input type="text" class="form-control border-start-0" id="username" name="username" placeholder="admin" required>
+      </div>
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="password">Password</label>
+      <div class="input-group">
+        <span class="input-group-text bg-dark-4 border-end-0" style="border-color:var(--border);"><i class="bi bi-key text-primary"></i></span>
+        <input type="password" class="form-control border-start-0" id="password" name="password" placeholder="••••••••" required>
+      </div>
+    </div>
+    <button type="submit" class="btn-cyber w-100"><span><i class="bi bi-box-arrow-in-right me-2"></i>Access Admin Panel</span></button>
+  </form>
+  
+  <div class="text-center mt-4">
+    <a href="../index.html" class="text-muted-custom small"><i class="bi bi-arrow-left me-1"></i>Back to Website</a>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+// Check if already logged in
+const token = localStorage.getItem('cn_token');
+if (token) {
+  fetch('/api/auth/verify', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(res => res.json()).then(data => {
+    if (data.success) window.location.href = 'dashboard.html';
+  });
+}
+
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const username = form.username.value;
+  const password = form.password.value;
+  
+  const btn = form.querySelector('button[type=submit]');
+  btn.disabled = true;
+  btn.innerHTML = '<span>Authenticating...</span>';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      localStorage.setItem('cn_token', data.token);
+      localStorage.setItem('cn_user', data.username);
+      window.location.href = 'dashboard.html';
+    } else {
+      window.showAlert('login-alert', 'error', data.message || 'Login failed.');
+    }
+  } catch (err) {
+    window.showAlert('login-alert', 'error', 'Server connection error.');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span><i class="bi bi-box-arrow-in-right me-2"></i>Access Admin Panel</span>';
+  }
+});
+</script>
+</body>
+</html>
